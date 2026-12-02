@@ -22,7 +22,7 @@ class ROSRobot(component):
             # Load URDF from local file path
             robot_model = RobotModel.from_urdf_file(file_path)
             st[key] = Robot(robot_model)
-            st[key].scene_object = SceneObject(item = st[key].model)
+            st[key].scene_object = SceneObject(item=st[key].model)
 
         robot = st.get(key, None)
         return robot

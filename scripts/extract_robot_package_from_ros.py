@@ -40,7 +40,7 @@ with RosClient() as client:
     # The RosFileServerLoader is used with a modified local_cache_directory argument
     local_cache_directory = os.path.join(HERE, "robot_packages")
     print("Saved to directory:", os.path.join(local_cache_directory, robot.name))
-    loader = RosFileServerLoader(client, True, local_cache_directory)
+    loader = RosFileServerLoader(client, False, local_cache_directory)
 
     # The loader will retrieve URDF and SRDF from the ros server
     urdf_string = loader.load_urdf("/robot_description")

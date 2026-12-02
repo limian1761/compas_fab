@@ -7,6 +7,7 @@ import logging
 import os
 import tempfile
 from collections import OrderedDict
+import time
 
 import roslibpy
 from compas.datastructures import Mesh
@@ -15,9 +16,10 @@ from compas.geometry import Transformation
 from compas.tolerance import TOL
 from compas_robots.resources import get_file_format
 from compas_robots.resources import mesh_import
+from compas_fab.backends.ros.messages import ROSmsg
 
 LOGGER = logging.getLogger("compas_fab.backends.ros")
-TIMEOUT = 10
+TIMEOUT = 100
 
 __all__ = [
     "RosFileServerLoader",
@@ -114,10 +116,15 @@ class RosFileServerLoader(object):
 
             if _cache_file_exists(filename):
                 return _read_file(filename)
+        topic = roslibpy.Topic(self.ros, parameter_name, "std_msgs/msg/String")
+        topic.subscribe(lambda msg: setattr(self, "urdf_string", msg))
+        while not hasattr(self, "urdf_string"):
+            time.sleep(0.1)
+        topic.unsubscribe()
 
-        param = roslibpy.Param(self.ros, parameter_name)
-        urdf = param.get(timeout=TIMEOUT)
-
+        urdf_string = self.urdf_string
+        urdf_string = ROSmsg.parse(urdf_string, "std_msgs/msg/String")
+        urdf = urdf_string.data
         self.robot_name = self._read_robot_name(urdf)
 
         if self.local_cache_enabled:
@@ -147,8 +154,15 @@ class RosFileServerLoader(object):
             if _cache_file_exists(filename):
                 return _read_file(filename)
 
-        param = roslibpy.Param(self.ros, parameter_name)
-        srdf = param.get(timeout=TIMEOUT)
+        topic = roslibpy.Topic(self.ros, parameter_name, "std_msgs/msg/String")
+        topic.subscribe(lambda msg: setattr(self, "srdf_string", msg))
+        while not hasattr(self, "srdf_string"):
+            time.sleep(0.1)
+        topic.unsubscribe()
+
+        srdf_string = self.srdf_string
+        srdf_string = ROSmsg.parse(srdf_string, "std_msgs/msg/String")
+        srdf = srdf_string.data
 
         if self.local_cache_enabled:
             _write_file(self._srdf_filename, srdf)
@@ -175,7 +189,8 @@ class RosFileServerLoader(object):
             ``True`` if the URL uses the ``package://` scheme,
             otherwise ``False``.
         """
-        return url.startswith(self.schema_prefix)
+        #return url.startswith(self.schema_prefix)
+        return True
 
     def load_meshes(self, url, precision=None):
         """Load meshes from the given URL in the ROS file server.
@@ -204,7 +219,7 @@ class RosFileServerLoader(object):
             _, local_filename = tempfile.mkstemp(suffix="." + file_extension, prefix="ros_fileserver_")
 
         if not use_local_file:
-            service = roslibpy.Service(self.ros, "/file_server/get_file", "file_server/GetBinaryFile")
+            service = roslibpy.Service(self.ros, "/file_server/get_file", "ros2_file_server/srv/GetBinaryFile")
             request = roslibpy.ServiceRequest(dict(name=url))
             response = service.call(request, timeout=TIMEOUT)
 
